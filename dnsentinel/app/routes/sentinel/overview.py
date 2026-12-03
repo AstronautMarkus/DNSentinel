@@ -29,6 +29,7 @@ def render_overview(settings, form=None, errors=None, status=200):
     form = form or {
         'enabled': settings.enabled,
         'interval_minutes': settings.interval_minutes,
+        'log_retention_days': settings.log_retention_days,
         'ip_mode': settings.ip_mode,
         'manual_ipv4': settings.manual_ipv4 or '',
         'manual_ipv6': settings.manual_ipv6 or '',
@@ -36,7 +37,8 @@ def render_overview(settings, form=None, errors=None, status=200):
     return render_template('sentinel/index.html', settings=settings, form=form, errors=errors or {},
                            detected=detected, target_ipv4=target_ipv4, target_ipv6=target_ipv6,
                            records=records, history=history, daemon_online=daemon_online,
-                           heartbeat=heartbeat, intervals=SentinelSettings.INTERVALS), status
+                           heartbeat=heartbeat, intervals=SentinelSettings.INTERVALS,
+                           retention_choices=SentinelSettings.LOG_RETENTION_DAYS), status
 
 
 @sentinel_bp.route('', methods=['GET'])

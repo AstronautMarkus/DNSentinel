@@ -67,6 +67,7 @@ class User(db.Model):
 
     zones = db.relationship("Zone", back_populates="user", cascade="all, delete-orphan")
     sentinel = db.relationship("SentinelSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    sentinel_runs = db.relationship("SentinelRun", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
     @property
     def is_authenticated(self):
@@ -211,6 +212,8 @@ class SentinelSettings(db.Model):
 
     IP_MODES = ('auto', 'manual')
     INTERVALS = (1, 2, 5, 10, 15, 30, 60)
+    # How long the check log (SentinelRun) is kept.
+    LOG_RETENTION_DAYS = (1, 7, 30, 90, 365)
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
@@ -220,6 +223,7 @@ class SentinelSettings(db.Model):
     ip_mode = db.Column(db.String(10), nullable=False, default='auto', server_default='auto')
     manual_ipv4 = db.Column(db.String(45), nullable=True)
     manual_ipv6 = db.Column(db.String(45), nullable=True)
+    log_retention_days = db.Column(db.Integer, nullable=False, default=30, server_default='30')
 
     # IPs the records were pointed at on the last run.
     current_ipv4 = db.Column(db.String(45), nullable=True)
@@ -244,6 +248,72 @@ class SentinelSettings(db.Model):
             db.session.add(settings)
             db.session.commit()
         return settings
+
+class SentinelRun(db.Model):
+    """
+    One sentinel pass for a user, logged even when nothing changed, so the
+    log shows every check it made. Kept for the user's log_retention_days.
+    """
+    __tablename__ = 'sentinel_runs'
+
+    TRIGGERS = ('schedule', 'manual', 'cli')
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    started_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    duration_ms = db.Column(db.Integer, nullable=True)
+    # 'schedule' (the runner) | 'manual' (Check now) | 'cli' (sentinel.py --once)
+    trigger = db.Column(db.String(20), nullable=False, default='schedule')
+    # The IPs the records should point at, and where they came from
+    # ('manual', or the lookup service that answered).
+    ip_mode = db.Column(db.String(10), nullable=True)
+    ipv4 = db.Column(db.String(45), nullable=True)
+    ipv6 = db.Column(db.String(45), nullable=True)
+    ipv4_source = db.Column(db.String(100), nullable=True)
+    ipv6_source = db.Column(db.String(100), nullable=True)
+    # 'ok' | 'error'
+    status = db.Column(db.String(20), nullable=False)
+    checked = db.Column(db.Integer, nullable=False, default=0)
+    updated = db.Column(db.Integer, nullable=False, default=0)
+    failed = db.Column(db.Integer, nullable=False, default=0)
+    skipped = db.Column(db.Integer, nullable=False, default=0)
+    # Why the whole pass failed, or the last record failure: i18n key or Cloudflare's message.
+    message = db.Column(db.Text, nullable=True)
+
+    user = db.relationship("User", back_populates="sentinel_runs")
+    entries = db.relationship("SentinelRunEntry", back_populates="run", cascade="all, delete-orphan",
+                              passive_deletes=True, order_by="SentinelRunEntry.id")
+
+    @property
+    def changed(self):
+        return bool(self.updated or self.failed)
+
+
+class SentinelRunEntry(db.Model):
+    """
+    What one pass did with one record. The record is copied by value (zone,
+    name, type), so the entry outlives the record if it is deleted later.
+    """
+    __tablename__ = 'sentinel_run_entries'
+
+    # unchanged: already right · updated: pointed at the target · failed: Cloudflare refused
+    # skipped: no address for its family · missing: no longer in Cloudflare
+    ACTIONS = ('unchanged', 'updated', 'failed', 'skipped', 'missing')
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    run_id = db.Column(db.Integer, db.ForeignKey('sentinel_runs.id', ondelete='CASCADE'), nullable=False, index=True)
+    record_pk = db.Column(db.Integer, nullable=True)  # records.id, when it still exists
+    zone_name = db.Column(db.String(255), nullable=True)
+    name = db.Column(db.String(255), nullable=False)
+    type = db.Column(db.String(10), nullable=False)
+    # What Cloudflare served before the pass, and what the record should point at.
+    remote_ip = db.Column(db.String(45), nullable=True)
+    target_ip = db.Column(db.String(45), nullable=True)
+    action = db.Column(db.String(20), nullable=False)
+    detail = db.Column(db.Text, nullable=True)
+
+    run = db.relationship("SentinelRun", back_populates="entries")
+
 
 class SentinelLock(db.Model):
     """

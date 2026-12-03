@@ -125,6 +125,10 @@ token** on the zone page check it again later.
 3. Pick the frequency (1–60 minutes). On every check the sentinel compares each record *in
    Cloudflare* with your IP and updates the ones that differ, so a record edited by hand in
    the Cloudflare dashboard is put back too. Changes and failures show up in **Activity**.
+4. **Check log** keeps every check, also the ones where nothing changed: when it ran, what
+   started it, the IPs and where they came from, how long it took, and for each record
+   what Cloudflare had and what was done. It is kept 30 days by default (1–365, in the
+   sentinel settings).
 
 The `dnsentinel-sentinel` service runs it. To run it by hand:
 

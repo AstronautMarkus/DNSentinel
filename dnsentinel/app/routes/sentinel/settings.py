@@ -14,6 +14,7 @@ def save_settings():
     form = {
         'enabled': request.form.get('enabled') == 'on',
         'interval_minutes': request.form.get('interval_minutes', type=int),
+        'log_retention_days': request.form.get('log_retention_days', type=int),
         'ip_mode': request.form.get('ip_mode'),
         'manual_ipv4': (request.form.get('manual_ipv4') or '').strip(),
         'manual_ipv6': (request.form.get('manual_ipv6') or '').strip(),
@@ -22,6 +23,8 @@ def save_settings():
 
     if form['interval_minutes'] not in SentinelSettings.INTERVALS:
         errors['interval_minutes'] = 'sentinel.settings.error.interval'
+    if form['log_retention_days'] not in SentinelSettings.LOG_RETENTION_DAYS:
+        errors['log_retention_days'] = 'sentinel.settings.error.retention'
     if form['ip_mode'] not in SentinelSettings.IP_MODES:
         form['ip_mode'] = 'auto'
 
@@ -41,6 +44,7 @@ def save_settings():
 
     settings.enabled = form['enabled']
     settings.interval_minutes = form['interval_minutes']
+    settings.log_retention_days = form['log_retention_days']
     settings.ip_mode = form['ip_mode']
     settings.manual_ipv4 = form['manual_ipv4'] or None
     settings.manual_ipv6 = form['manual_ipv6'] or None

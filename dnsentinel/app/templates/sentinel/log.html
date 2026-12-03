@@ -1,0 +1,199 @@
+{% extends 'base/admin_base.html' %}
+{% import 'base/partials/macros.html' as ui %}
+{% block title %}{{ t('sentinel.log.title') }}{% endblock %}
+{% block content %}
+
+{% set action_styles = {
+    'unchanged': '', 'updated': 'badge--success', 'failed': 'badge--danger',
+    'skipped': 'badge--warning', 'missing': 'badge--danger',
+} %}
+
+<div class="page-header">
+    <div class="page-header__main">
+        {{ ui.breadcrumb([(t('nav.dashboard'), url_for('dashboard.home')), (t('sentinel.title'), url_for('sentinel.overview')), (t('sentinel.log.title'), none)]) }}
+        <h1 class="page-title">{{ t('sentinel.log.title') }}</h1>
+        <p class="page-subtitle">{{ t('sentinel.log.subtitle', count=settings.log_retention_days) }}</p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn" href="{{ url_for('sentinel.overview') }}">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+            <span>{{ t('sentinel.log.settings') }}</span>
+        </a>
+    </div>
+</div>
+
+<div class="stack">
+    <section class="grid grid--4" aria-label="{{ t('sentinel.log.last_day') }}">
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('sentinel.log.stat.checks') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ day.checks }}</p>
+            <p class="stat__meta">{{ t('sentinel.log.last_day') }}</p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('sentinel.log.stat.updated') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ day.updated }}</p>
+            <p class="stat__meta">{{ t('sentinel.log.last_day') }}</p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('sentinel.log.stat.failed') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ day.failed }}</p>
+            <p class="stat__meta">{{ t('sentinel.log.last_day') }}</p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('sentinel.log.stat.duration') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value stat__value--text">{{ t('sentinel.log.ms', ms=day.avg_ms) if day.avg_ms is not none else '—' }}</p>
+            <p class="stat__meta">{{ t('sentinel.log.stat.duration_meta') }}</p>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card__header">
+            <h2 class="card__title">
+                <i class="fa-solid fa-clipboard-list text-muted" aria-hidden="true"></i>
+                {{ t('sentinel.log.checks') }}
+                <span class="badge">{{ total }}</span>
+            </h2>
+            <nav class="filter-tabs" aria-label="{{ t('sentinel.log.filter') }}">
+                {% for key in ['all', 'changes', 'errors'] %}
+                    <a class="filter-tabs__item{% if show == key %} is-active{% endif %}" href="{{ url_for('sentinel.check_log', show=key) }}"{% if show == key %} aria-current="page"{% endif %}>{{ t('sentinel.log.show.' ~ key) }}</a>
+                {% endfor %}
+            </nav>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>{{ t('sentinel.history.when') }}</th>
+                        <th>{{ t('sentinel.log.trigger') }}</th>
+                        <th>{{ t('sentinel.log.ips') }}</th>
+                        <th>{{ t('sentinel.log.result') }}</th>
+                        <th>{{ t('sentinel.log.duration') }}</th>
+                        <th>{{ t('common.status') }}</th>
+                        <th><span class="sr-only">{{ t('common.details') }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for run in runs %}
+                    <tr class="log-run{% if run.changed %} log-run--changed{% endif %}">
+                        <td class="col-date">{{ ui.time_ago(run.started_at) }}</td>
+                        <td><span class="badge">{{ t('sentinel.log.trigger.' ~ run.trigger, default=run.trigger) }}</span></td>
+                        <td>
+                            <span class="log-ips">
+                                {% for ip, source in [(run.ipv4, run.ipv4_source), (run.ipv6, run.ipv6_source)] if ip %}
+                                    <span class="mono" title="{{ t('sentinel.log.source', source=t('sentinel.log.source_manual') if source == 'manual' else source) if source else '' }}">{{ ip }}</span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endfor %}
+                            </span>
+                        </td>
+                        <td>
+                            {{ t('sentinel.log.summary', checked=run.checked, updated=run.updated) }}{% if run.failed %} · <span class="text-danger">{{ t('sentinel.log.summary_failed', count=run.failed) }}</span>{% endif %}{% if run.skipped %} · <span class="text-muted">{{ t('sentinel.log.summary_skipped', count=run.skipped) }}</span>{% endif %}
+                        </td>
+                        <td class="mono">{{ t('sentinel.log.ms', ms=run.duration_ms) if run.duration_ms is not none else '—' }}</td>
+                        <td>
+                            {% if run.status == 'error' %}
+                                <span class="badge badge--danger badge--dot">{{ t('sentinel.log.status.error') }}</span>
+                            {% elif run.updated %}
+                                <span class="badge badge--success badge--dot">{{ t('sentinel.log.status.updated') }}</span>
+                            {% else %}
+                                <span class="badge badge--dot">{{ t('sentinel.log.status.ok') }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <button type="button" class="btn btn--ghost btn--icon btn--xs" data-log-toggle="run-{{ run.id }}"
+                                    aria-expanded="false" aria-controls="run-{{ run.id }}" title="{{ t('common.details') }}" aria-label="{{ t('common.details') }}">
+                                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr class="log-entries" id="run-{{ run.id }}" hidden>
+                        <td colspan="7">
+                            {% if run.message %}
+                                <p class="log-entries__message{% if run.status == 'error' %} text-danger{% endif %}">
+                                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ ui.reason(run.message) }}
+                                </p>
+                            {% endif %}
+                            {% if run.entries %}
+                            <table class="table table--compact log-entries__table">
+                                <thead>
+                                    <tr>
+                                        <th>{{ t('records.detail.record') }}</th>
+                                        <th>{{ t('sentinel.records.zone') }}</th>
+                                        <th>{{ t('sentinel.log.in_cloudflare') }}</th>
+                                        <th>{{ t('sentinel.records.target') }}</th>
+                                        <th>{{ t('sentinel.log.action') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for entry in run.entries %}
+                                    <tr>
+                                        <td>{{ entry.name }} <span class="badge badge--code">{{ entry.type }}</span></td>
+                                        <td>{{ entry.zone_name or '—' }}</td>
+                                        <td class="mono">{{ entry.remote_ip or '—' }}</td>
+                                        <td class="mono">{{ entry.target_ip or '—' }}</td>
+                                        <td>
+                                            <span class="badge {{ action_styles.get(entry.action, '') }}">{{ t('sentinel.log.action.' ~ entry.action, default=entry.action) }}</span>
+                                            {% if entry.detail %}<span class="text-muted">{{ ui.reason(entry.detail) }}</span>{% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            {% elif not run.message %}
+                                <p class="text-muted">{{ t('sentinel.log.no_records') }}</p>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr class="is-empty">
+                        <td colspan="7">
+                            {{ ui.empty_state('fa-clipboard-list', t('sentinel.log.empty_title'), t('sentinel.log.empty_text')) }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pages > 1 %}
+        <div class="card__footer card__footer--split">
+            <span class="text-muted">{{ t('sentinel.log.page', page=page, pages=pages) }}</span>
+            <div class="pager">
+                <a class="btn btn--sm{% if page <= 1 %} is-disabled{% endif %}" href="{{ url_for('sentinel.check_log', show=show, page=page - 1) }}"{% if page <= 1 %} aria-disabled="true" tabindex="-1"{% endif %}>
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    <span>{{ t('sentinel.log.newer') }}</span>
+                </a>
+                <a class="btn btn--sm{% if page >= pages %} is-disabled{% endif %}" href="{{ url_for('sentinel.check_log', show=show, page=page + 1) }}"{% if page >= pages %} aria-disabled="true" tabindex="-1"{% endif %}>
+                    <span>{{ t('sentinel.log.older') }}</span>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('click', function (event) {
+  var btn = event.target.closest('[data-log-toggle]');
+  if (!btn) return;
+  var row = document.getElementById(btn.dataset.logToggle);
+  row.hidden = !row.hidden;
+  btn.setAttribute('aria-expanded', String(!row.hidden));
+  btn.classList.toggle('is-open', !row.hidden);
+});
+</script>
+{% endblock %}

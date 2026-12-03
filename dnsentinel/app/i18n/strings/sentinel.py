@@ -78,6 +78,16 @@ STRINGS = {
         'es': 'Solo direcciones públicas. Deja una vacía para omitir esa familia: sin IPv6, los registros AAAA no se tocan.',
     },
     'sentinel.settings.save': {'en': 'Save settings', 'es': 'Guardar configuración'},
+    'sentinel.settings.retention': {'en': 'Keep the check log for', 'es': 'Guardar el registro de revisiones durante'},
+    'sentinel.settings.retention_days': {
+        'en': {'one': '{count} day', 'other': '{count} days'},
+        'es': {'one': '{count} día', 'other': '{count} días'},
+    },
+    'sentinel.settings.retention_hint': {
+        'en': 'Every check is logged, also when nothing changed. Older entries are deleted.',
+        'es': 'Cada revisión queda registrada, aunque no cambie nada. Las más antiguas se borran.',
+    },
+    'sentinel.settings.error.retention': {'en': 'Pick one of the options.', 'es': 'Elige una de las opciones.'},
     'sentinel.settings.error.interval': {
         'en': 'Choose one of the listed frequencies.',
         'es': 'Elige una de las frecuencias de la lista.',
@@ -140,6 +150,69 @@ STRINGS = {
         'es': 'Abre los registros DNS de una zona y activa la actualización automática en los registros A o AAAA que deben seguir a tu IP.',
     },
 
+    # ── Check log (sentinel/log.html) ──
+    'sentinel.log.title': {'en': 'Check log', 'es': 'Registro de revisiones'},
+    'sentinel.log.subtitle': {
+        'en': {'one': 'Every check the sentinel made, also when nothing changed. Kept for {count} day.',
+               'other': 'Every check the sentinel made, also when nothing changed. Kept for {count} days.'},
+        'es': {'one': 'Cada revisión del centinela, aunque no haya cambiado nada. Se guardan {count} día.',
+               'other': 'Cada revisión del centinela, aunque no haya cambiado nada. Se guardan {count} días.'},
+    },
+    'sentinel.log.settings': {'en': 'Sentinel settings', 'es': 'Configuración del centinela'},
+    'sentinel.log.view_all': {'en': 'Full check log', 'es': 'Registro completo'},
+    'sentinel.log.last_day': {'en': 'Last 24 hours', 'es': 'Últimas 24 horas'},
+    'sentinel.log.stat.checks': {'en': 'Checks', 'es': 'Revisiones'},
+    'sentinel.log.stat.updated': {'en': 'Records updated', 'es': 'Registros actualizados'},
+    'sentinel.log.stat.failed': {'en': 'Failures', 'es': 'Fallos'},
+    'sentinel.log.stat.duration': {'en': 'Average duration', 'es': 'Duración promedio'},
+    'sentinel.log.stat.duration_meta': {'en': 'Per check, last 24 hours', 'es': 'Por revisión, últimas 24 horas'},
+    'sentinel.log.checks': {'en': 'Checks', 'es': 'Revisiones'},
+    'sentinel.log.filter': {'en': 'Filter the checks', 'es': 'Filtrar las revisiones'},
+    'sentinel.log.show.all': {'en': 'All', 'es': 'Todas'},
+    'sentinel.log.show.changes': {'en': 'With changes', 'es': 'Con cambios'},
+    'sentinel.log.show.errors': {'en': 'Errors', 'es': 'Errores'},
+    'sentinel.log.trigger': {'en': 'Trigger', 'es': 'Origen'},
+    'sentinel.log.trigger.schedule': {'en': 'Scheduled', 'es': 'Programada'},
+    'sentinel.log.trigger.manual': {'en': 'Check now', 'es': 'Comprobar ahora'},
+    'sentinel.log.trigger.cli': {'en': 'Command line', 'es': 'Línea de comandos'},
+    'sentinel.log.ips': {'en': 'Target IPs', 'es': 'IPs de destino'},
+    'sentinel.log.source': {'en': 'Source: {source}', 'es': 'Origen: {source}'},
+    'sentinel.log.source_manual': {'en': 'fixed IP', 'es': 'IP fija'},
+    'sentinel.log.result': {'en': 'Result', 'es': 'Resultado'},
+    'sentinel.log.summary': {'en': '{checked} checked · {updated} updated', 'es': '{checked} revisados · {updated} actualizados'},
+    'sentinel.log.summary_failed': {
+        'en': {'one': '{count} failed', 'other': '{count} failed'},
+        'es': {'one': '{count} falló', 'other': '{count} fallaron'},
+    },
+    'sentinel.log.summary_skipped': {
+        'en': {'one': '{count} skipped', 'other': '{count} skipped'},
+        'es': {'one': '{count} omitido', 'other': '{count} omitidos'},
+    },
+    'sentinel.log.duration': {'en': 'Duration', 'es': 'Duración'},
+    'sentinel.log.ms': {'en': '{ms} ms', 'es': '{ms} ms'},
+    'sentinel.log.status.ok': {'en': 'No changes', 'es': 'Sin cambios'},
+    'sentinel.log.status.updated': {'en': 'Updated', 'es': 'Actualizado'},
+    'sentinel.log.status.error': {'en': 'Error', 'es': 'Error'},
+    'sentinel.log.in_cloudflare': {'en': 'In Cloudflare', 'es': 'En Cloudflare'},
+    'sentinel.log.action': {'en': 'Action', 'es': 'Acción'},
+    'sentinel.log.action.unchanged': {'en': 'Already right', 'es': 'Ya estaba bien'},
+    'sentinel.log.action.updated': {'en': 'Updated', 'es': 'Actualizado'},
+    'sentinel.log.action.failed': {'en': 'Failed', 'es': 'Falló'},
+    'sentinel.log.action.skipped': {'en': 'Skipped', 'es': 'Omitido'},
+    'sentinel.log.action.missing': {'en': 'Not in Cloudflare', 'es': 'No está en Cloudflare'},
+    'sentinel.log.no_records': {
+        'en': 'No record had auto-update on.',
+        'es': 'Ningún registro tenía la actualización automática activada.',
+    },
+    'sentinel.log.empty_title': {'en': 'No checks yet', 'es': 'Aún no hay revisiones'},
+    'sentinel.log.empty_text': {
+        'en': 'Each check the sentinel makes shows up here, with what it did to every record.',
+        'es': 'Cada revisión del centinela aparece aquí, con lo que hizo en cada registro.',
+    },
+    'sentinel.log.page': {'en': 'Page {page} of {pages}', 'es': 'Página {page} de {pages}'},
+    'sentinel.log.newer': {'en': 'Newer', 'es': 'Más recientes'},
+    'sentinel.log.older': {'en': 'Older', 'es': 'Más antiguas'},
+
     # ── Activity ──
     'sentinel.history.title': {'en': 'Activity', 'es': 'Actividad'},
     'sentinel.history.desc': {
@@ -168,6 +241,10 @@ STRINGS = {
     'sentinel.reason.record_missing': {
         'en': 'The record no longer exists in Cloudflare.',
         'es': 'El registro ya no existe en Cloudflare.',
+    },
+    'sentinel.reason.no_family_ip': {
+        'en': 'No address for this record type (A needs IPv4, AAAA needs IPv6).',
+        'es': 'No hay dirección para este tipo de registro (A necesita IPv4, AAAA necesita IPv6).',
     },
     'sentinel.reason.unreachable': {'en': "Couldn't reach Cloudflare.", 'es': 'No se pudo conectar con Cloudflare.'},
     'sentinel.reason.forbidden': {

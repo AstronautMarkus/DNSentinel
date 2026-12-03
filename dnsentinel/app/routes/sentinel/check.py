@@ -13,7 +13,7 @@ def check_now():
     """Run the sentinel for the signed-in user right away, with a fresh IP lookup."""
     settings = SentinelSettings.for_user(current_user.id)
     detected = detect_public_ips(max_age=0) if settings.ip_mode == 'auto' else None
-    result = run_check(settings, detected)
+    result = run_check(settings, detected, trigger='manual')
     return jsonify({
         'ok': result.status == 'ok',
         'summary': result.summary(),

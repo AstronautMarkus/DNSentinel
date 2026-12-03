@@ -82,7 +82,7 @@ def lease_heartbeat():
     return lease.heartbeat_at if lease and lease.owner else None
 
 
-def run_due_checks(force=False, renew=None):
+def run_due_checks(force=False, renew=None, trigger='schedule'):
     """
     One scheduler tick: run every enabled user whose check is due (all of
     them with `force`). `renew` is called between users and returns False
@@ -106,7 +106,7 @@ def run_due_checks(force=False, renew=None):
         if renew and not renew():
             break
         try:
-            result = run_check(settings, detected)
+            result = run_check(settings, detected, trigger=trigger)
         except Exception:
             db.session.rollback()
             log.exception('Check failed for user %s', settings.user_id)
@@ -131,13 +131,13 @@ class SentinelRunner:
     def lease_ttl(self):
         return timedelta(seconds=self.tick * 3)
 
-    def run_once(self, force=False):
+    def run_once(self, force=False, trigger='schedule'):
         """One tick. Returns the results, or None if another process holds the lease."""
         with self.app.app_context():
             renew = lambda: acquire_lease(self.owner, self.lease_ttl)
             if not renew():
                 return None
-            return run_due_checks(force=force, renew=renew)
+            return run_due_checks(force=force, renew=renew, trigger=trigger)
 
     def release(self):
         """Hand the lease back, so another process can take over right away."""

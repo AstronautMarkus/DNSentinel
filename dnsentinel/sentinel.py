@@ -59,7 +59,7 @@ def main():
     configure_logging()
     if args.once:
         runner = SentinelRunner(create_app())
-        results = runner.run_once(force=True)
+        results = runner.run_once(force=True, trigger='cli')
         runner.release()
         if results is None:
             warn('Another process holds the sentinel lease; nothing was checked.')

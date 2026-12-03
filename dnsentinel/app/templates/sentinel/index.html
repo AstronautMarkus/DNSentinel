@@ -21,6 +21,10 @@
         <p class="page-subtitle">{{ t('sentinel.subtitle') }}</p>
     </div>
     <div class="page-header__actions">
+        <a class="btn" href="{{ url_for('sentinel.check_log') }}">
+            <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+            <span>{{ t('sentinel.log.title') }}</span>
+        </a>
         <button type="button" class="btn btn--primary" id="checkNowBtn"{% if not records %} disabled title="{{ t('sentinel.check_now_disabled') }}"{% endif %}>
             <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>
             <span>{{ t('sentinel.check_now') }}</span>
@@ -199,6 +203,18 @@
                     {% endfor %}
                     <p class="field__hint">{{ t('sentinel.settings.manual_hint') }}</p>
                 </div>
+
+                <div class="field">
+                    <label for="log_retention_days" class="field__label">{{ t('sentinel.settings.retention') }}</label>
+                    <select class="input" id="log_retention_days" name="log_retention_days"
+                            {% if errors.log_retention_days %}aria-invalid="true" aria-describedby="log_retention_days-error"{% endif %}>
+                        {% for days in retention_choices %}
+                            <option value="{{ days }}"{% if form.log_retention_days == days %} selected{% endif %}>{{ t('sentinel.settings.retention_days', count=days) }}</option>
+                        {% endfor %}
+                    </select>
+                    {{ ui.field_error(errors, 'log_retention_days') }}
+                    <p class="field__hint">{{ t('sentinel.settings.retention_hint') }}</p>
+                </div>
             </div>
             <div class="card__footer">
                 <button type="submit" class="btn btn--primary">
@@ -314,6 +330,10 @@
                 </h2>
                 <p class="card__description">{{ t('sentinel.history.desc') }}</p>
             </div>
+            <a class="card__link" href="{{ url_for('sentinel.check_log') }}">
+                <span>{{ t('sentinel.log.view_all') }}</span>
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </a>
         </div>
         <div class="table-wrap">
             <table class="table">
