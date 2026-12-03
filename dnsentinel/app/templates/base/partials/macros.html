@@ -1,0 +1,107 @@
+{# Reusable UI building blocks. Import with:
+   {% import 'base/partials/macros.html' as ui %}
+   Default labels call t() at call time, so they follow the page language. #}
+
+{% macro copy_button(value, label=t('ui.copy')) -%}
+<button type="button" class="btn btn--ghost btn--icon btn--xs" data-copy="{{ value }}" title="{{ label }}" aria-label="{{ label }}">
+    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+</button>
+{%- endmacro %}
+
+{# Monospace value + copy button. `wrap` lets long values break instead of truncating. #}
+{% macro copyable(value, label=t('ui.copy'), wrap=false) -%}
+<span class="copyable{% if wrap %} copyable--wrap{% endif %}">
+    <span class="copyable__value" title="{{ value }}">{{ value }}</span>
+    {{ copy_button(value, label) }}
+</span>
+{%- endmacro %}
+
+{# Masked secret with reveal + copy buttons (behaviour lives in static/js/app.js). #}
+{% macro secret(value, wrap=false) -%}
+<span class="copyable{% if wrap %} copyable--wrap{% endif %}">
+    <span class="copyable__value is-masked" data-secret="{{ value or '' }}">••••••••••••</span>
+    <button type="button" class="btn btn--ghost btn--icon btn--xs" data-secret-toggle aria-pressed="false" title="{{ t('js.common.show_token') }}" aria-label="{{ t('js.common.show_token') }}">
+        <i class="fa-regular fa-eye" aria-hidden="true"></i>
+    </button>
+    {{ copy_button(value or '', t('ui.copy_token')) }}
+</span>
+{%- endmacro %}
+
+{# items: list of (label, url) tuples; the last item is the current page. #}
+{% macro breadcrumb(items) -%}
+<nav class="breadcrumb" aria-label="{{ t('nav.breadcrumb') }}">
+    <ol>
+        {% for label, url in items %}
+            {% if loop.last %}
+                <li aria-current="page">{{ label }}</li>
+            {% else %}
+                <li><a href="{{ url }}">{{ label }}</a></li>
+            {% endif %}
+        {% endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{% macro empty_state(icon, title, text, action_url=none, action_label=none, action_icon='fa-plus') -%}
+<div class="empty-state">
+    <span class="empty-state__icon"><i class="fa-solid {{ icon }}" aria-hidden="true"></i></span>
+    <p class="empty-state__title">{{ title }}</p>
+    <p class="empty-state__text">{{ text }}</p>
+    {% if action_url %}
+        <a href="{{ action_url }}" class="btn btn--primary btn--sm">
+            <i class="fa-solid {{ action_icon }}" aria-hidden="true"></i>
+            <span>{{ action_label }}</span>
+        </a>
+    {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro bool_badge(value, yes=t('ui.yes'), no=t('ui.no'), yes_variant='success', no_variant='') -%}
+{% if value %}
+<span class="badge{% if yes_variant %} badge--{{ yes_variant }}{% endif %}">{{ yes }}</span>
+{% else %}
+<span class="badge{% if no_variant %} badge--{{ no_variant }}{% endif %}">{{ no }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro proxy_status(proxied) -%}
+{% if proxied %}
+<span class="proxy proxy--on"><i class="fa-solid fa-cloud" aria-hidden="true"></i>{{ t('ui.proxied') }}</span>
+{% else %}
+<span class="proxy"><i class="fa-solid fa-cloud" aria-hidden="true"></i>{{ t('ui.dns_only') }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro date(value, fmt='%Y-%m-%d') -%}
+{% if value and value.strftime is defined %}{{ value.strftime(fmt) }}{% elif value %}{{ value }}{% else %}<span class="text-muted">—</span>{% endif %}
+{%- endmacro %}
+
+{# A UTC timestamp, shown as relative time ("5 minutes ago") in the page
+   language by static/js/app.js; the full local date is in the tooltip. #}
+{% macro time_ago(value) -%}
+{% if value %}<time datetime="{{ value.strftime('%Y-%m-%dT%H:%M:%SZ') }}" data-relative-time>{{ value.strftime('%Y-%m-%d %H:%M') }} UTC</time>{% else %}<span class="text-muted">—</span>{% endif %}
+{%- endmacro %}
+
+{# On/off toggle around a real checkbox, so it submits with forms. #}
+{% macro switch(name, checked=false, label=none, id=none, disabled=false, attrs='') -%}
+<label class="switch">
+    <input type="checkbox" class="switch__input" name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %} {{ attrs|safe }}>
+    <span class="switch__track" aria-hidden="true"></span>
+    {% if label %}<span class="switch__label">{{ label }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{# Validation message for `field`; errors maps fields to i18n keys. #}
+{% macro field_error(errors, field) -%}
+{% if errors and errors.get(field) %}<p class="field__error" id="{{ field }}-error"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>{{ t(errors[field]) }}</p>{% endif %}
+{%- endmacro %}
+
+{# Sentinel failure reasons are i18n keys or Cloudflare's own (English) messages. #}
+{% macro reason(value) -%}
+{{ t(value, default=value) if value else '' }}
+{%- endmacro %}
+
+{# Record TTL in seconds as Cloudflare shows it: Auto, 5 minutes, 1 hour… #}
+{% macro ttl_label(ttl) -%}
+{% if not ttl or ttl == 1 %}{{ t('records.ttl_auto') }}{% elif ttl < 3600 %}{{ t('records.ttl_minutes', count=ttl // 60) }}{% elif ttl < 86400 %}{{ t('records.ttl_hours', count=ttl // 3600) }}{% else %}{{ t('records.ttl_days', count=ttl // 86400) }}{% endif %}
+{%- endmacro %}

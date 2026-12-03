@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %} | DNSentinel</title>
+    <script>
+        // Restore the collapsed sidebar before first paint (see static/js/app.js).
+        try {
+            if (localStorage.getItem('dnsentinel.sidebar') === 'collapsed') {
+                document.documentElement.classList.add('sidebar-collapsed');
+            }
+        } catch (err) {}
+    </script>
+    {% include 'base/partials/head.html' %}
+    {% block head %}{% endblock %}
+</head>
+<body class="app">
+    <div class="app-shell">
+        {% include 'base/sidebar/admin_sidebar.html' %}
+        <div class="app-shell__main">
+            {% include 'base/header/admin_header.html' %}
+            {% include 'base/partials/flashes.html' %}
+            <main class="app-content">
+                {% block content %}{% endblock %}
+            </main>
+            {% include 'base/footer/admin_footer.html' %}
+        </div>
+    </div>
+    <div class="sidebar-backdrop" data-sidebar-close></div>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

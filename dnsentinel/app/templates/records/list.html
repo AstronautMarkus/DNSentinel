@@ -1,0 +1,324 @@
+{% extends 'base/admin_base.html' %}
+{% import 'base/partials/macros.html' as ui %}
+{% block title %}{{ t('records.list.title') }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header__main">
+        {{ ui.breadcrumb([
+            (t('common.dns_zones'), url_for('zones.list_zones')),
+            (zone.name, url_for('zones.zone_detail', zone_id=zone_id)),
+            (t('common.dns_records'), none)
+        ]) }}
+        <h1 class="page-title">{{ t('common.dns_records') }}</h1>
+        <p class="page-subtitle">{{ t('records.list.subtitle_html', zone=zone.name) }}</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{{ url_for('zones.zone_detail', zone_id=zone_id) }}" class="btn">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span>{{ t('records.list.back') }}</span>
+        </a>
+        {% if records %}
+        <form method="post" action="{{ url_for('records.sync_records', zone_id=zone_id) }}" class="inline-form">
+            <button type="submit" class="btn" title="{{ t('records.list.sync_hint') }}">
+                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+                <span>{{ t('records.list.sync') }}</span>
+            </button>
+        </form>
+        {% endif %}
+        <div class="dropdown dropdown--right" id="addDropdown" data-dropdown>
+            <button type="button" class="btn" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false">
+                <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+                <span>{{ t('records.list.import') }}</span>
+                <i class="fa-solid fa-chevron-down btn__caret" aria-hidden="true"></i>
+            </button>
+            <div class="dropdown__menu" role="menu">
+                <a href="#" class="dropdown__item" id="addSingleBtn" role="menuitem">
+                    <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
+                    <span>
+                        <span class="dropdown__item-title">{{ t('records.list.single') }}</span>
+                        <span class="dropdown__item-desc">{{ t('records.list.single_desc') }}</span>
+                    </span>
+                </a>
+                <a href="#" class="dropdown__item" id="addFullListBtn" role="menuitem">
+                    <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                    <span>
+                        <span class="dropdown__item-title">{{ t('records.list.full') }}</span>
+                        <span class="dropdown__item-desc">{{ t('records.list.full_desc') }}</span>
+                    </span>
+                </a>
+            </div>
+        </div>
+        <a href="{{ url_for('records.create_record', zone_id=zone_id) }}" class="btn btn--primary">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>{{ t('records.list.add') }}</span>
+        </a>
+    </div>
+</div>
+
+<div class="stack">
+{% if not sentinel.enabled and records | selectattr('auto_update') | list %}
+<div class="alert alert--warning" role="status">
+    <i class="fa-solid fa-pause" aria-hidden="true"></i>
+    <div class="alert__body">
+        <span>{{ t('records.list.sentinel_paused') }} <a href="{{ url_for('sentinel.overview') }}">{{ t('records.list.sentinel_settings') }}</a></span>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card__header">
+        <h2 class="card__title">
+            <i class="fa-solid fa-database text-muted" aria-hidden="true"></i>
+            {{ t('records.list.imported') }}
+            <span class="badge">{{ records|length }}</span>
+        </h2>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>{{ t('common.name') }}</th>
+                    <th>{{ t('common.type') }}</th>
+                    <th>{{ t('common.content') }}</th>
+                    <th>TTL</th>
+                    <th>{{ t('records.proxy_status') }}</th>
+                    <th title="{{ t('records.auto_update_hint') }}">{{ t('records.auto_update') }}</th>
+                    <th>{{ t('common.modified') }}</th>
+                    <th class="col-actions"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                {% set detail_url = url_for('records.detail_record', record_id=record.record_id, zone_id=zone_id) %}
+                <tr>
+                    <td>
+                        <a class="table__primary" href="{{ detail_url }}">{{ record.name }}</a>
+                        {% if not record.active %}
+                            <span class="badge badge--danger" title="{{ t('records.missing_hint') }}">{{ t('records.missing') }}</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge--code">{{ record.type }}</span></td>
+                    <td>
+                        <span class="table__content truncate mono" title="{{ record.content or '' }}">{{ record.content or '—' }}</span>
+                    </td>
+                    <td class="tabular nowrap">{{ ui.ttl_label(record.ttl) }}</td>
+                    <td>{{ ui.proxy_status(record.proxied) }}</td>
+                    <td>
+                        {% if record.supports_auto_update %}
+                        <label class="switch" title="{{ t('records.auto_update_hint') }}">
+                            <input type="checkbox" class="switch__input"
+                                   data-auto-update-url="{{ url_for('records.toggle_auto_update', zone_id=zone_id, record_id=record.record_id) }}"
+                                   aria-label="{{ t('records.auto_update_for', name=record.name) }}"
+                                   {% if record.auto_update %}checked{% endif %}{% if not record.active %} disabled{% endif %}>
+                            <span class="switch__track" aria-hidden="true"></span>
+                        </label>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="col-date">{{ ui.date(record.modified_on) }}</td>
+                    <td class="col-actions">
+                        <div class="btn-group">
+                            <a href="{{ detail_url }}"
+                               class="btn btn--ghost btn--icon btn--sm" title="{{ t('records.list.view') }}" aria-label="{{ t('records.list.view_record', name=record.name) }}">
+                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                            </a>
+                            {% if record.type in editable_types and record.active %}
+                            <a href="{{ url_for('records.edit_record', zone_id=zone_id, record_id=record.record_id) }}"
+                               class="btn btn--ghost btn--icon btn--sm" title="{{ t('records.list.edit') }}" aria-label="{{ t('records.list.edit_record', name=record.name) }}">
+                                <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+                            </a>
+                            {% endif %}
+                            <form method="post" action="{{ url_for('records.delete_record', zone_id=zone_id, record_id=record.record_id) }}"
+                                  class="inline-form" data-record-delete data-record-name="{{ record.name }}">
+                                <input type="hidden" name="mode" value="cloudflare">
+                                <button type="submit" class="btn btn--ghost btn--ghost-danger btn--icon btn--sm" title="{{ t('records.list.delete') }}" aria-label="{{ t('records.list.delete_record', name=record.name) }}">
+                                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="is-empty">
+                    <td colspan="8">
+                        {{ ui.empty_state('fa-database', t('records.list.empty_title'), t('records.list.empty_text'),
+                            url_for('records.create_record', zone_id=zone_id), t('records.list.add')) }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/records.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const zoneId = "{{ zone.zone_id }}";
+  const cloudflareUrl = "{{ url_for('records.get_cloudflare_records', zone_id=zone.zone_id) }}";
+  const importUrl = "{{ url_for('records.import_record', zone_id=zone.zone_id) }}";
+  // Add endpoints for bulk
+  const checkExistingUrl = "{{ url_for('records.check_existing_records', zone_id=zone.zone_id) }}";
+  const importBulkUrl = "{{ url_for('records.import_bulk_records', zone_id=zone.zone_id) }}";
+
+  document.getElementById('addSingleBtn').addEventListener('click', async function(e) {
+    e.preventDefault();
+    Swal.fire({
+      title: t('js.records.fetching'),
+      allowOutsideClick: false,
+      didOpen: () => {
+        Swal.showLoading();
+      }
+    });
+    try {
+      const resp = await fetch(cloudflareUrl);
+      if (!resp.ok) throw new Error(t('js.records.fetch_failed'));
+      const data = await resp.json();
+      if (!data.result || !Array.isArray(data.result) || data.result.length === 0) {
+        Swal.fire(t('js.records.none_found'), '', 'info');
+        return;
+      }
+      const options = data.result.map(r => {
+        return `<option value="${r.id}">${r.type} - ${r.name} (${r.content})</option>`;
+      }).join('');
+      const { value: selectedId } = await Swal.fire({
+        title: t('js.records.select_one'),
+        width: '40em',
+        html: `<select id="swal-record-select" class="swal2-select" style="width:90%;max-width:400px;">${options}</select>`,
+        focusConfirm: false,
+        showCancelButton: true,
+        preConfirm: () => {
+          const sel = document.getElementById('swal-record-select');
+          return sel ? sel.value : null;
+        }
+      });
+      if (!selectedId) return;
+      const selectedRecord = data.result.find(r => r.id === selectedId);
+      if (!selectedRecord) {
+        Swal.fire(t('js.records.not_found'), '', 'error');
+        return;
+      }
+      const confirm = await Swal.fire({
+        title: t('js.records.confirm_single'),
+        html: `<pre style="text-align:left">${JSON.stringify(selectedRecord, null, 2)}</pre>`,
+        showCancelButton: true,
+        confirmButtonText: t('js.records.import')
+      });
+      if (!confirm.isConfirmed) return;
+      Swal.fire({
+        title: t('js.records.importing'),
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+      const importResp = await fetch(importUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selectedRecord)
+      });
+      if (!importResp.ok) {
+        const err = await importResp.json().catch(() => ({}));
+        Swal.fire(t('js.common.error'), err.error || t('js.records.import_failed'), 'error');
+        return;
+      }
+      Swal.fire(t('js.records.imported'), '', 'success').then(() => window.location.reload());
+    } catch (err) {
+      Swal.fire(t('js.common.error'), err.message || t('js.common.unexpected_error'), 'error');
+    }
+  });
+
+  document.getElementById('addFullListBtn').addEventListener('click', async function(e) {
+    e.preventDefault();
+    Swal.fire({
+      title: t('js.records.fetching'),
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading()
+    });
+    try {
+      // 1. Get all records from Cloudflare
+      const resp = await fetch(cloudflareUrl);
+      if (!resp.ok) throw new Error(t('js.records.fetch_failed'));
+      const data = await resp.json();
+      if (!data.result || !Array.isArray(data.result) || data.result.length === 0) {
+        Swal.fire(t('js.records.none_found'), '', 'info');
+        return;
+      }
+      // 2. Ask backend which records already exist
+      const recordIds = data.result.map(r => r.id);
+      const checkResp = await fetch(checkExistingUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ record_ids: recordIds })
+      });
+      if (!checkResp.ok) throw new Error(t('js.records.check_failed'));
+      const checkData = await checkResp.json();
+      const existing = checkData.existing || [];
+      // 3. If some exist, ask user what to do
+      let action = 'ignore';
+      if (existing.length > 0) {
+        const names = existing.map(r => r.name).join('<br>');
+        const { value: userAction } = await Swal.fire({
+          title: t('js.records.exist_title'),
+          html: `${t('js.records.exist_intro')}<br><b>${names}</b><br><br>${t('js.records.exist_question')}`,
+          icon: 'warning',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: t('js.records.replace'),
+          denyButtonText: t('js.records.ignore'),
+          focusCancel: true
+        });
+        if (userAction === true) {
+          action = 'replace';
+        } else if (userAction === false) {
+          action = 'ignore';
+        } else {
+          // Cancelled
+          return;
+        }
+      }
+      // 4. Confirm import
+      const confirm = await Swal.fire({
+        title: t('js.records.confirm_all'),
+        html: `${t('js.records.confirm_all_text', { count: data.result.length, n: `<b>${data.result.length}</b>` })}<br>${t('js.records.action')} <b>${t('js.records.' + action)}</b>`,
+        showCancelButton: true,
+        confirmButtonText: t('js.records.import')
+      });
+      if (!confirm.isConfirmed) return;
+      // 5. Import all
+      Swal.fire({
+        title: t('js.records.importing_all'),
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+      const importResp = await fetch(importBulkUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: data.result, action })
+      });
+      if (!importResp.ok) {
+        const err = await importResp.json().catch(() => ({}));
+        Swal.fire(t('js.common.error'), err.error || t('js.records.import_failed'), 'error');
+        return;
+      }
+      const result = await importResp.json();
+      Swal.fire({
+        title: t('js.records.import_finished'),
+        html: `
+          <b>${t('js.records.added')}</b> ${result.added?.length || 0}<br>
+          <b>${t('js.records.updated')}</b> ${result.updated?.length || 0}<br>
+          <b>${t('js.records.skipped')}</b> ${result.skipped?.length || 0}
+        `,
+        icon: 'success'
+      }).then(() => window.location.reload());
+    } catch (err) {
+      Swal.fire(t('js.common.error'), err.message || t('js.common.unexpected_error'), 'error');
+    }
+  });
+});
+</script>
+{% endblock %}

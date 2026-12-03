@@ -1,0 +1,264 @@
+{% extends 'base/admin_base.html' %}
+{% import 'base/partials/macros.html' as ui %}
+{% block title %}{{ t('nav.dashboard') }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">{{ t('dashboard.welcome', name=current_user.name) }}</h1>
+        <p class="page-subtitle">{{ t('dashboard.subtitle') }}</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="{{ url_for('sentinel.overview') }}" class="btn">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <span>{{ t('nav.ip_sentinel') }}</span>
+        </a>
+        <a href="{{ url_for('zones.list_zones') }}" class="btn">
+            <i class="fa-solid fa-cloud" aria-hidden="true"></i>
+            <span>{{ t('dashboard.view_zones') }}</span>
+        </a>
+        <a href="{{ url_for('zones.create_zone') }}" class="btn btn--primary">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>{{ t('common.add_zone') }}</span>
+        </a>
+    </div>
+</div>
+
+<div class="stack">
+    <section class="grid grid--2" aria-label="{{ t('dashboard.network_addresses') }}">
+        <div class="card ip-card">
+            <span class="ip-card__icon"><i class="fa-solid fa-globe" aria-hidden="true"></i></span>
+            <div class="ip-card__body">
+                <p class="ip-card__label">{{ t('dashboard.public_ip') }}</p>
+                <p class="ip-card__value">{{ isp_ip }}</p>
+            </div>
+            {{ ui.copy_button(isp_ip, t('dashboard.copy_public_ip')) }}
+        </div>
+        <div class="card ip-card">
+            <span class="ip-card__icon"><i class="fa-solid fa-ethernet" aria-hidden="true"></i></span>
+            <div class="ip-card__body">
+                <p class="ip-card__label">{{ t('dashboard.local_ip') }}</p>
+                <p class="ip-card__value">{{ ethernet_ip }}</p>
+            </div>
+            {{ ui.copy_button(ethernet_ip, t('dashboard.copy_local_ip')) }}
+        </div>
+    </section>
+
+    <section class="grid grid--4" aria-label="{{ t('dashboard.summary') }}">
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('dashboard.zones') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-cloud" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ zone_count }}</p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('dashboard.watched') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ watched_count }}</p>
+            <p class="stat__meta">
+                {% if not sentinel.enabled %}{{ t('sentinel.status.paused') }}{% else %}{{ t('sentinel.settings.every', count=sentinel.interval_minutes) }}{% endif %}
+            </p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('dashboard.updates') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-rotate" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ update_count }}</p>
+            <p class="stat__meta">{{ t('dashboard.last_7_days') }}</p>
+        </div>
+        <div class="card stat">
+            <div class="stat__head">
+                <p class="stat__label">{{ t('dashboard.failures') }}</p>
+                <span class="stat__icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
+            </div>
+            <p class="stat__value">{{ failure_count }}</p>
+            <p class="stat__meta">{{ t('dashboard.last_7_days') }}</p>
+        </div>
+    </section>
+
+    <section class="grid grid--main-aside grid--wide-main">
+        <div class="card">
+            <div class="card__header">
+                <h2 class="card__title">
+                    <img class="cf-logo" src="{{ url_for('static', filename='img/Cloudflare_Logo.png') }}" alt="">
+                    {{ t('dashboard.cf_zones') }}
+                </h2>
+                <a href="{{ url_for('zones.list_zones') }}" class="card__link">
+                    {{ t('common.view_all') }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="table-wrap">
+                <table class="table table--compact">
+                    <thead>
+                        <tr>
+                            <th>{{ t('common.name') }}</th>
+                            <th>{{ t('common.zone_id') }}</th>
+                            <th>{{ t('common.api_token') }}</th>
+                            <th>{{ t('dashboard.records') }}</th>
+                            <th>{{ t('common.created') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for zone in user_zones %}
+                        <tr>
+                            <td>
+                                <a class="table__primary" href="{{ url_for('zones.zone_detail', zone_id=zone.zone_id) }}">
+                                    <i class="fa-solid fa-globe" aria-hidden="true"></i>{{ zone.name }}
+                                </a>
+                            </td>
+                            <td>{{ ui.copyable(zone.zone_id, t('common.copy_zone_id')) }}</td>
+                            <td>{{ ui.secret(zone.api_token) }}</td>
+                            <td class="tabular">{{ record_counts.get(zone.id, 0) }}</td>
+                            <td class="col-date">{{ ui.date(zone.created_at) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr class="is-empty">
+                            <td colspan="5">
+                                {{ ui.empty_state('fa-cloud', t('common.no_zones'), t('dashboard.empty_text'),
+                                    url_for('zones.create_zone'), t('common.add_zone')) }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__header">
+                <div>
+                    <h2 class="card__title">{{ t('dashboard.updates_week') }}</h2>
+                    <p class="card__description">{{ t('dashboard.updates_desc') }}</p>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="chart">
+                    <canvas id="updatesChart" role="img" aria-label="{{ t('dashboard.chart_label') }}"></canvas>
+                </div>
+                <p class="chart-summary" id="updatesSummary"></p>
+            </div>
+        </div>
+    </section>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Sentinel IP updates per day (UTC), oldest first; labels are short
+    // weekday names in the page language.
+    var days = {{ chart_days | tojson }};
+    var values = {{ chart_values | tojson }};
+    var weekday = new Intl.DateTimeFormat(document.documentElement.lang, { weekday: 'short', timeZone: 'UTC' });
+    var labels = days.map(function (day) { return weekday.format(new Date(day + 'T12:00:00Z')); });
+
+    // Chart colors come from the design tokens so the chart follows the theme.
+    var css = getComputedStyle(document.documentElement);
+    var token = function (name) { return css.getPropertyValue(name).trim(); };
+    var series = token('--color-primary');
+    var surface = token('--color-surface');
+    var muted = token('--color-text-muted');
+    var grid = token('--color-divider');
+    var baseline = token('--color-border-strong');
+    var tooltipBg = token('--gray-900');
+
+    function withAlpha(hex, alpha) {
+        var n = parseInt(hex.replace('#', ''), 16);
+        return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + alpha + ')';
+    }
+
+    // Vertical hover guide drawn beneath the line.
+    var crosshair = {
+        id: 'crosshair',
+        beforeDatasetsDraw: function (chart) {
+            var active = chart.tooltip && chart.tooltip.getActiveElements();
+            if (!active || !active.length) return;
+            var x = active[0].element.x;
+            var area = chart.chartArea;
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x, area.top);
+            ctx.lineTo(x, area.bottom);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = baseline;
+            ctx.stroke();
+            ctx.restore();
+        }
+    };
+
+    var font = { family: token('--font-sans'), size: 12 };
+
+    new Chart(document.getElementById('updatesChart'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: t('js.dashboard.series'),
+                data: values,
+                borderColor: series,
+                backgroundColor: withAlpha(series, 0.1),
+                borderWidth: 2,
+                borderCapStyle: 'round',
+                borderJoinStyle: 'round',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0,
+                pointHitRadius: 16,
+                pointHoverRadius: 5,
+                pointHoverBorderWidth: 2,
+                pointHoverBackgroundColor: series,
+                pointHoverBorderColor: surface
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: tooltipBg,
+                    padding: 10,
+                    cornerRadius: 6,
+                    displayColors: false,
+                    titleFont: { family: font.family, size: 12, weight: '600' },
+                    bodyFont: { family: font.family, size: 12 },
+                    callbacks: {
+                        label: function (ctx) {
+                            return t('js.dashboard.updates', { count: ctx.parsed.y });
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    border: { color: baseline },
+                    ticks: { color: muted, font: font }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: grid },
+                    border: { display: false },
+                    ticks: { color: muted, font: font, precision: 0, stepSize: 1 }
+                }
+            }
+        },
+        plugins: [crosshair]
+    });
+
+    var total = values.reduce(function (a, b) { return a + b; }, 0);
+    var peak = Math.max.apply(null, values);
+    document.getElementById('updatesSummary').innerHTML =
+        '<span>' + t('js.dashboard.total', { value: '<strong>' + total + '</strong>' }) + '</span>' +
+        '<span>' + t('js.dashboard.peak', { value: '<strong>' + peak + '</strong>', day: labels[values.indexOf(peak)] }) + '</span>';
+});
+</script>
+{% endblock %}
