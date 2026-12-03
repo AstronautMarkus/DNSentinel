@@ -11,6 +11,7 @@ import atexit
 import logging
 import os
 import socket
+import sys
 import threading
 import uuid
 from datetime import timedelta
@@ -30,8 +31,17 @@ LEASE_ID = 1
 def configure_logging():
     if log.handlers:
         return
-    handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter('%(asctime)s [sentinel] %(levelname)s %(message)s'))
+    if sys.stderr.isatty():
+        # In a terminal (python main.py / sentinel.py): colored, aligned columns.
+        from rich.logging import RichHandler
+        from app.cli import err_console
+        handler = RichHandler(console=err_console, show_path=False, markup=False, rich_tracebacks=True,
+                              log_time_format='[%X]')
+        handler.setFormatter(logging.Formatter('[sentinel] %(message)s'))
+    else:
+        # systemd's journal stamps each line itself.
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter('%(asctime)s [sentinel] %(levelname)s %(message)s'))
     log.addHandler(handler)
     log.setLevel(logging.INFO)
     log.propagate = False

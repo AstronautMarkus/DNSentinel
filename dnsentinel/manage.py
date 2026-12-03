@@ -7,12 +7,12 @@ server installed with deploy/install.sh: sudo -u dnsentinel .venv/bin/python man
     python manage.py config edit       # edit them in $EDITOR; saved encrypted again
     python manage.py user EMAIL        # add a sign-in account, or reset its password
     python manage.py user EMAIL --admin   # ...and make it an admin
+    python manage.py users             # list the accounts
 
 Restart DNSentinel after editing the settings:
     sudo systemctl restart dnsentinel-web dnsentinel-sentinel
 """
 import argparse
-import getpass
 import json
 import os
 import pwd
@@ -21,19 +21,33 @@ import subprocess
 import sys
 import tempfile
 
+from rich.json import JSON
+from rich.markup import escape
+from rich.prompt import Confirm, Prompt
+from rich.table import Table
+
+from app.cli import command, console, fail, panel, success, warn
 from app.config.config import CONFIG_DIR, flask_config, is_installed, load_settings, new_install_token, save_settings
+
+RESTART = 'sudo systemctl restart dnsentinel-web dnsentinel-sentinel'
 
 
 def install_token(_):
     if is_installed():
-        sys.exit('DNSentinel is already installed.')
+        fail('DNSentinel is already installed. To start over, use [bold]Settings → Danger zone[/bold] in the dashboard.')
     token = new_install_token()
-    print(f'Install token: {token}')
-    print('Open DNSentinel in your browser and paste it in the installer. It works once.')
+    panel(
+        f'[bold]{token}[/bold]\n\n'
+        '[muted]Open DNSentinel in your browser and paste it in the installer.\n'
+        'It works once; run this again for a new one.[/muted]',
+        'Install token',
+    )
 
 
 def config_show(_):
-    print(json.dumps(load_settings(), indent=2))
+    console.print(JSON(json.dumps(load_settings())))
+    if console.is_terminal:
+        warn('These are the decrypted settings, database password included.')
 
 
 def config_edit(_):
@@ -50,10 +64,12 @@ def config_edit(_):
                 flask_config(settings)  # has what DNSentinel needs
                 break
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                if input(f'Invalid settings ({exc!r}). Edit again? [Y/n] ').strip().lower() in ('n', 'no'):
-                    sys.exit('Nothing was saved.')
+                warn(f'Invalid settings: {escape(repr(exc))}')
+                if not Confirm.ask('Edit again?', default=True):
+                    fail('Nothing was saved.')
         save_settings(settings)
-        print('Saved. Restart DNSentinel to apply it: sudo systemctl restart dnsentinel-web dnsentinel-sentinel')
+        success('Settings saved, encrypted.')
+        console.print(f'  Restart DNSentinel to apply them: {command(RESTART)}')
     finally:
         os.remove(path)
 
@@ -64,16 +80,38 @@ def user(args):
 
     with create_app().app_context():
         existing = User.query.filter_by(email=args.email).first()
-        name = input(f'Name [{existing.name}]: ' if existing else 'Name: ').strip() or (existing.name if existing else '')
+        action = 'Updating' if existing else 'Creating'
+        console.print(f'{action} [accent]{escape(args.email)}[/accent]{" as an admin" if args.admin else ""}')
+
+        name = (Prompt.ask('Name', default=existing.name) if existing else Prompt.ask('Name')).strip()
         if not name:
-            sys.exit('A name is required.')
-        password = getpass.getpass('Password: ')
+            fail('A name is required.')
+        password = Prompt.ask(f'Password [muted](at least {User.MIN_PASSWORD_LENGTH} characters)[/muted]', password=True)
         if len(password) < User.MIN_PASSWORD_LENGTH:
-            sys.exit(f'The password needs at least {User.MIN_PASSWORD_LENGTH} characters.')
-        if getpass.getpass('Repeat it: ') != password:
-            sys.exit('The passwords do not match.')
+            fail(f'The password needs at least {User.MIN_PASSWORD_LENGTH} characters.')
+        if Prompt.ask('Repeat it', password=True) != password:
+            fail('The passwords do not match.')
         User.save_account(name, args.email, password, is_admin=True if args.admin else None)
-        print(f'{"Updated" if existing else "Created"} {args.email}.')
+        success(f'{"Updated" if existing else "Created"} {escape(args.email)}.')
+
+
+def users(_):
+    from app import create_app
+    from app.models.models import User, Zone, db
+
+    with create_app().app_context():
+        rows = (db.session.query(User, db.func.count(Zone.id))
+                .outerjoin(Zone, Zone.user_id == User.id).group_by(User.id).order_by(User.id).all())
+    table = Table(title='Accounts', title_justify='left', header_style='bold')
+    table.add_column('ID', justify='right', style='muted')
+    table.add_column('Name')
+    table.add_column('Email', style='accent')
+    table.add_column('Role')
+    table.add_column('Zones', justify='right')
+    for account, zones in rows:
+        role = '[warn]admin[/warn]' if account.is_admin else 'user'
+        table.add_row(str(account.id), escape(account.name), escape(account.email), role, str(zones))
+    console.print(table)
 
 
 def main():
@@ -87,17 +125,22 @@ def main():
     user_parser.add_argument('email')
     user_parser.add_argument('--admin', action='store_true', help='make it an admin (system settings, factory reset)')
     user_parser.set_defaults(run=user)
+    commands.add_parser('users', help='list the accounts').set_defaults(run=users)
     args = parser.parse_args()
 
     # Files written as anyone else (root) would be unreadable by the services.
     if os.path.isdir(CONFIG_DIR) and os.stat(CONFIG_DIR).st_uid != os.getuid():
         owner = pwd.getpwuid(os.stat(CONFIG_DIR).st_uid).pw_name
-        sys.exit(f'Run this as {owner}, who owns {CONFIG_DIR}:\n  sudo -u {owner} {sys.executable} {shlex.join(sys.argv)}')
+        fail(f'Run this as [bold]{owner}[/bold], who owns {CONFIG_DIR}:\n'
+             f'  {command(escape(f"sudo -u {owner} {sys.executable} {shlex.join(sys.argv)}"))}')
 
     try:
         args.run(args)
     except RuntimeError as exc:  # not installed, or settings that cannot be decrypted
-        sys.exit(str(exc))
+        fail(escape(str(exc)))
+    except KeyboardInterrupt:
+        console.print()
+        fail('Cancelled.', 130)
 
 
 if __name__ == '__main__':

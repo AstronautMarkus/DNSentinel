@@ -79,6 +79,7 @@ reset, from the command line:
 ```bash
 sudo -u dnsentinel .venv/bin/python manage.py user someone@example.com
 sudo -u dnsentinel .venv/bin/python manage.py user someone@example.com --admin
+sudo -u dnsentinel .venv/bin/python manage.py users          # list them
 ```
 
 ## Factory reset

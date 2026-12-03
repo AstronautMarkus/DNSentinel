@@ -25,6 +25,10 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 app_dir = os.path.abspath(os.path.join(current_dir, '..'))
 sys.path.insert(0, os.path.abspath(os.path.join(app_dir, '..')))
 
+from rich.markup import escape
+from rich.table import Table
+
+from app.cli import console, error, success
 from app.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES
 from app.i18n.strings import STRINGS
 
@@ -112,11 +116,24 @@ def main():
 
     unused = [k for k in STRINGS if k not in used and not any(k.startswith(p) for p in prefixes)]
 
-    for warning in unused:
-        print(f'warning: unused key {warning!r}')
-    for error in errors:
-        print(f'error: {error}')
-    print(f'{len(STRINGS)} keys, {len(used)} used, {len(unused)} unused, {len(errors)} errors')
+    if unused:
+        table = Table(title=f'Unused keys ({len(unused)})', title_justify='left', title_style='warn', show_header=False)
+        for key in unused:
+            table.add_row(f'[warn]![/warn] {escape(key)}')
+        console.print(table)
+    if errors:
+        table = Table(title=f'Errors ({len(errors)})', title_justify='left', title_style='err', show_header=False)
+        for message in errors:
+            table.add_row(f'[err]✗[/err] {escape(message)}')
+        console.print(table)
+
+    summary = (f'{len(STRINGS)} keys · {len(used)} used · '
+               f'[{"warn" if unused else "muted"}]{len(unused)} unused[/] · '
+               f'[{"err" if errors else "muted"}]{len(errors)} errors[/]')
+    if errors:
+        error(summary)
+    else:
+        success(summary)
     return 1 if errors else 0
 
 

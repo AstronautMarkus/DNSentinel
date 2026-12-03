@@ -16,9 +16,35 @@ import sys
 import time
 
 from app import create_app
+from app.cli import console, error, info, warn
 from app.config.config import is_installed
 from app.models.models import db
 from app.sentinel import SentinelRunner, configure_logging
+
+
+def print_results(results):
+    """The --once run as a table, one row per user."""
+    from rich.markup import escape
+    from rich.table import Table
+    from app.i18n import t
+
+    table = Table(title='Sentinel check', title_justify='left', header_style='bold')
+    table.add_column('User', justify='right', style='muted')
+    table.add_column('Status')
+    table.add_column('Records')
+    table.add_column('Target IPs', no_wrap=True)
+    table.add_column('Message', style='muted', ratio=1)
+    for user_id, result in results:
+        records = f'{result.checked} checked · [ok]{result.updated} updated[/]'
+        if result.failed:
+            records += f' · [err]{result.failed} failed[/]'
+        if result.skipped:
+            records += f' · [muted]{result.skipped} skipped[/]'
+        ips = '\n'.join(ip for ip in (result.ipv4, result.ipv6) if ip) or '-'
+        status = '[err]error[/]' if result.status == 'error' else '[ok]ok[/]'
+        message = escape(t(result.message, default=result.message)) if result.message else ''
+        table.add_row(str(user_id), status, records, ips, message)
+    console.print(table)
 
 
 def main():
@@ -27,7 +53,7 @@ def main():
     args = parser.parse_args()
 
     if args.once and not is_installed():
-        print('DNSentinel is not installed yet: open the web installer first.')
+        error('DNSentinel is not installed yet: open the web installer first.')
         return 1
 
     configure_logging()
@@ -36,10 +62,12 @@ def main():
         results = runner.run_once(force=True)
         runner.release()
         if results is None:
-            print('Another process holds the sentinel lease; nothing was checked.')
+            warn('Another process holds the sentinel lease; nothing was checked.')
             return 1
         if not results:
-            print('No enabled user has auto-update records.')
+            info('No enabled user has auto-update records.')
+            return 0
+        print_results(results)
         return 1 if any(result.status == 'error' for _, result in results) else 0
 
     stopping = False
@@ -58,7 +86,7 @@ def main():
     while not stopping:
         if not is_installed():
             # The service starts with the web one, before anyone has gone through the installer.
-            print('DNSentinel is not installed yet; waiting for the web installer...', flush=True)
+            info('DNSentinel is not installed yet; waiting for the web installer...')
             while not is_installed() and not stopping:
                 time.sleep(10)
             if stopping:
