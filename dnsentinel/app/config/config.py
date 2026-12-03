@@ -68,18 +68,32 @@ def load_settings():
 def _fernet():
     """Fernet on config/secret.key, created on first use."""
     path = _path(KEY_FILE)
-    if path not in _fernets:
-        if not os.path.exists(path):
-            _write(KEY_FILE, Fernet.generate_key())
-        _fernets[path] = Fernet(_read(KEY_FILE))
-    return _fernets[path]
+    if not os.path.exists(path):
+        _write(KEY_FILE, Fernet.generate_key())
+    # Keyed by the file itself: a factory reset in another process replaces it.
+    stat = os.stat(path)
+    cache_key = (path, stat.st_ino, stat.st_mtime_ns)
+    if cache_key not in _fernets:
+        _fernets.clear()
+        _fernets[cache_key] = Fernet(_read(KEY_FILE))
+    return _fernets[cache_key]
 
 
-_fernets = {}  # by key path
+_fernets = {}
 
 
 def save_settings(settings):
     _write(CONFIG_FILE, _fernet().encrypt(json.dumps(settings, indent=2).encode()))
+
+
+def remove_settings():
+    """Factory reset: forget the settings and their key. DNSentinel is then uninstalled."""
+    for name in (CONFIG_FILE, KEY_FILE):
+        try:
+            os.remove(_path(name))
+        except FileNotFoundError:
+            pass
+    _fernets.clear()
 
 
 # ── Secrets stored in the database ──

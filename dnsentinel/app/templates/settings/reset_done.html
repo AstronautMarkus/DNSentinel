@@ -1,0 +1,39 @@
+{% extends 'base/base.html' %}
+{% import 'base/partials/macros.html' as ui %}
+{% block title %}{{ t('settings.reset.done_title') }}{% endblock %}
+{# Rendered by the app that was just reset: no links into it, only to the installer. #}
+{% block header %}{% include 'base/header/bare_header.html' %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+<section class="auth">
+    <div class="auth__card auth__card--wide">
+        <img class="auth__logo" src="{{ url_for('static', filename='img/DNSentinel.svg') }}" alt="DNSentinel">
+        <h1 class="auth__title">{{ t('settings.reset.done_title') }}</h1>
+        <p class="auth__subtitle">{{ t('settings.reset.done_text') }}</p>
+
+        <div class="form">
+            <div class="alert alert--warning" role="status">
+                <i class="fa-solid fa-key" aria-hidden="true"></i>
+                <div class="alert__body">
+                    <strong>{{ t('settings.reset.token_title') }}</strong>
+                    <span>{{ t('settings.reset.token_text_html') }}</span>
+                </div>
+            </div>
+
+            <div class="field">
+                <span class="field__label">{{ t('install.token') }}</span>
+                <div class="token-box">
+                    <i class="fa-solid fa-key token-box__icon" aria-hidden="true"></i>
+                    <code class="token-box__value">{{ token }}</code>
+                    {{ ui.copy_button(token, t('settings.reset.copy_token')) }}
+                </div>
+            </div>
+
+            <a class="btn btn--primary btn--lg btn--block" href="{{ install_url }}">
+                <span>{{ t('settings.reset.open_installer') }}</span>
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

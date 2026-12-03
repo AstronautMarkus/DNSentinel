@@ -1630,3 +1630,30 @@ legend.field__label {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
+
+/* ---- Danger zone (settings/index.html) --------------------------------- */
+.card--danger {
+  border-color: var(--danger-200);
+}
+
+.card--danger .card__header {
+  background: var(--danger-50);
+  border-bottom-color: var(--danger-200);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.card--danger .card__title {
+  color: var(--danger-700);
+}
+
+.danger-list {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+  list-style: disc;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.danger-list li + li {
+  margin-top: var(--space-1);
+}

@@ -13,7 +13,9 @@ from werkzeug.test import Client
 from app.config import config
 
 
-class InstallTest(unittest.TestCase):
+class InstallerCase(unittest.TestCase):
+    """A fresh DNSentinel on SQLite, in a temporary config dir, and a client for it."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -32,6 +34,15 @@ class InstallTest(unittest.TestCase):
             'db_password': 'db-secret-pw', 'name': 'Admin', 'email': 'admin@example.com', 'password': 'admin-pw-123',
         }
 
+    def install(self):
+        done = self.client.post('/install', data={**self.form, 'token': config.new_install_token()})
+        self.assertEqual(done.headers['Location'], '/auth/login')
+
+    def login(self, email='admin@example.com', password='admin-pw-123'):
+        return self.client.post('/auth/login', data={'email': email, 'password': password})
+
+
+class InstallTest(InstallerCase):
     def test_install(self):
         # Every page leads to the installer, which wants a token first.
         self.assertEqual(self.client.get('/auth/login').headers['Location'], '/install')
@@ -69,8 +80,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.client.get('/').headers['Location'], '/dashboard/home')
 
     def test_api_tokens_encrypted_at_rest(self):
-        token = config.new_install_token()
-        self.client.post('/install', data={**self.form, 'token': token})
+        self.install()
 
         from sqlalchemy import text
         from app import create_app
@@ -102,8 +112,8 @@ class InstallTest(unittest.TestCase):
             self.assertEqual([z.api_token for z in Zone.query.order_by(Zone.id)], ['cf-token-new', 'cf-token-old'])
 
             # With another secret.key the token reads as missing instead of breaking the page.
-            config._fernets[config._path(config.KEY_FILE)] = config.Fernet(config.Fernet.generate_key())
-            self.addCleanup(config._fernets.clear)
+            with open(config._path(config.KEY_FILE), 'wb') as f:
+                f.write(config.Fernet.generate_key())
             db.session.expire_all()
             with self.assertLogs('app.models.models', 'WARNING'):
                 self.assertIsNone(db.session.get(Zone, 1).api_token)

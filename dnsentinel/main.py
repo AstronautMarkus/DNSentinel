@@ -3,13 +3,16 @@ WSGI entry point: `gunicorn main:app` (the dnsentinel-web service), or
 `python main.py` for the development server.
 
 Serves the web installer until DNSentinel is installed, then the app itself,
-without a restart: every worker switches on its next request.
+without a restart: every worker switches on its next request. A factory reset
+(Settings → Danger zone) uninstalls it, and every worker goes back to the
+installer the same way.
 """
 import os
 import threading
 
 from app import create_app, create_installer
 from app.config.config import is_installed
+from app.models.models import db
 from app.sentinel import start_sentinel
 
 
@@ -20,6 +23,11 @@ class DNSentinel:
         self.lock = threading.Lock()
 
     def current(self):
+        if self.app is not None and not is_installed():
+            with self.lock:
+                if self.app is not None:
+                    shutdown(self.app)
+                    self.app = None
         if self.app is None:
             with self.lock:
                 if self.app is None:
@@ -32,6 +40,15 @@ class DNSentinel:
 
     def __call__(self, environ, start_response):
         return self.current()(environ, start_response)
+
+
+def shutdown(app):
+    """Let go of an app whose installation was reset: its sentinel thread and database connections."""
+    runner = app.extensions.get('dnsentinel.sentinel')
+    if runner:
+        runner.stop(5)
+    with app.app_context():
+        db.engine.dispose()
 
 
 app = DNSentinel()

@@ -17,6 +17,7 @@ from datetime import timedelta
 
 from sqlalchemy.exc import IntegrityError
 
+from app.config.config import is_installed
 from app.models.models import db, utcnow, Record, SentinelLock, SentinelSettings, Zone
 from app.services.ip import detect_public_ips
 from .engine import run_check
@@ -136,6 +137,9 @@ class SentinelRunner:
     def run_forever(self):
         log.info('Sentinel started (%s), checking every %ss', self.owner, self.tick)
         while not self._stop.is_set():
+            if not is_installed():
+                log.info('DNSentinel was factory-reset: the sentinel stops')
+                return
             try:
                 self.run_once()
             except Exception:

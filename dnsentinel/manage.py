@@ -6,6 +6,7 @@ server installed with deploy/install.sh: sudo -u dnsentinel .venv/bin/python man
     python manage.py config show       # print the decrypted settings
     python manage.py config edit       # edit them in $EDITOR; saved encrypted again
     python manage.py user EMAIL        # add a sign-in account, or reset its password
+    python manage.py user EMAIL --admin   # ...and make it an admin
 
 Restart DNSentinel after editing the settings:
     sudo systemctl restart dnsentinel-web dnsentinel-sentinel
@@ -71,7 +72,7 @@ def user(args):
             sys.exit(f'The password needs at least {User.MIN_PASSWORD_LENGTH} characters.')
         if getpass.getpass('Repeat it: ') != password:
             sys.exit('The passwords do not match.')
-        User.save_account(name, args.email, password)
+        User.save_account(name, args.email, password, is_admin=True if args.admin else None)
         print(f'{"Updated" if existing else "Created"} {args.email}.')
 
 
@@ -84,6 +85,7 @@ def main():
     config.add_parser('edit').set_defaults(run=config_edit)
     user_parser = commands.add_parser('user', help='add a sign-in account, or reset its password')
     user_parser.add_argument('email')
+    user_parser.add_argument('--admin', action='store_true', help='make it an admin (system settings, factory reset)')
     user_parser.set_defaults(run=user)
     args = parser.parse_args()
 

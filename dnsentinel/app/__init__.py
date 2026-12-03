@@ -7,6 +7,7 @@ from app.routes.dashboard import dashboard_bp
 from app.routes.zones import zones_bp
 from app.routes.records import records_bp
 from app.routes.sentinel import sentinel_bp
+from app.routes.settings import settings_bp
 from flask_login import LoginManager
 from app.models.models import User, db
 from app.i18n import init_i18n, t
@@ -38,6 +39,7 @@ def create_app(settings=None):
     app.register_blueprint(zones_bp, url_prefix='/dashboard/zones')
     app.register_blueprint(records_bp, url_prefix='/dashboard')
     app.register_blueprint(sentinel_bp, url_prefix='/dashboard/sentinel')
+    app.register_blueprint(settings_bp, url_prefix='/dashboard/settings')
 
     return app
 

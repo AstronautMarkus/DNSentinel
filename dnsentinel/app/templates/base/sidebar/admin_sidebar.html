@@ -11,6 +11,9 @@
     {'section': 'Sentinel'},
     {'label': t('nav.ip_sentinel'), 'icon': 'fa-shield-halved', 'url': url_for('sentinel.overview'),
      'active': endpoint.startswith('sentinel.')},
+    {'section': t('nav.section_system')},
+    {'label': t('nav.settings'), 'icon': 'fa-gear', 'url': url_for('settings.index'),
+     'active': endpoint.startswith('settings.')},
 ] %}
 <aside class="sidebar" id="sidebar" aria-label="{{ t('nav.sidebar') }}">
     <a class="sidebar__brand" href="{{ url_for('dashboard.home') }}">

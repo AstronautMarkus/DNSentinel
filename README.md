@@ -68,11 +68,25 @@ sudo systemctl restart dnsentinel-web dnsentinel-sentinel    # apply the changes
 | `sentinel.embedded` | Also run the sentinel inside the web app (off: the service runs it). |
 | `sentinel.tick_seconds` | How often the sentinel looks for users whose check is due. |
 
-Accounts are added, or their password reset, from the command line:
+Admins see them, read-only, under **Settings → System** in the dashboard.
+
+## Accounts
+
+The account made in the installer is the **admin**. Everyone changes their own name,
+email and password under **Settings**. More accounts are added, or a forgotten password
+reset, from the command line:
 
 ```bash
 sudo -u dnsentinel .venv/bin/python manage.py user someone@example.com
+sudo -u dnsentinel .venv/bin/python manage.py user someone@example.com --admin
 ```
+
+## Factory reset
+
+**Settings → Danger zone** (admins only) erases everything: every account, zone, record
+and API token in the database, plus the settings and their key. DNSentinel itself stays
+installed and opens the web installer again, with a new install token shown once. The
+services pick it up without a restart. Your records in Cloudflare are not touched.
 
 ## Development
 

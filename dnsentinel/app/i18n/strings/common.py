@@ -33,6 +33,8 @@ STRINGS = {
     'nav.dashboard': {'en': 'Dashboard', 'es': 'Panel'},
     'nav.go_to_dashboard': {'en': 'Go to dashboard', 'es': 'Ir al panel'},
     'nav.ip_sentinel': {'en': 'IP sentinel', 'es': 'Centinela de IP'},
+    'nav.section_system': {'en': 'System', 'es': 'Sistema'},
+    'nav.settings': {'en': 'Settings', 'es': 'Configuración'},
 
     # ── Layout ──
     'layout.dynamic_ip_manager': {'en': 'Dynamic IP manager', 'es': 'Gestor de IP dinámica'},

@@ -141,6 +141,7 @@ STRINGS = {
         'es': 'El centinela apunta este registro a tu IP pública y lo actualiza cada vez que la IP cambia.',
     },
     'records.form.optional': {'en': 'optional', 'es': 'opcional'},
+    'records.form.comment_placeholder': {'en': 'Home server', 'es': 'Servidor de casa'},
     'records.form.save': {'en': 'Save changes', 'es': 'Guardar cambios'},
     'records.form.create': {'en': 'Create record', 'es': 'Crear registro'},
     'records.form.help_title': {'en': 'Good to know', 'es': 'Conviene saber'},

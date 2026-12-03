@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.types import Text, TypeDecorator
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.config.config import decrypt_secret, encrypt_secret
 
@@ -62,6 +62,8 @@ class User(db.Model):
     name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password = db.Column(db.String(255), nullable=False)
+    # The account made in the installer: it sees the system settings and can factory-reset.
+    is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     zones = db.relationship("Zone", back_populates="user", cascade="all, delete-orphan")
     sentinel = db.relationship("SentinelSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -82,14 +84,22 @@ class User(db.Model):
         return str(self.id)
 
     @classmethod
-    def save_account(cls, name, email, password):
+    def save_account(cls, name, email, password, is_admin=None):
         """Create the account, or give the existing one a new name and password. There is no sign-up page."""
         user = cls.query.filter_by(email=email).first() or cls(email=email)
         user.name = name
-        user.password = generate_password_hash(password)
+        user.set_password(password)
+        if is_admin is not None:
+            user.is_admin = is_admin
         db.session.add(user)
         db.session.commit()
         return user
+
+    def set_password(self, password):
+        self.password = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password, password)
 
     def __repr__(self):
         return f"<User(name={self.name}, email={self.email})>"

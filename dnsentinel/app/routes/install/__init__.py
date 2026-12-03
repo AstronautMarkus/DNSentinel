@@ -62,7 +62,7 @@ def run_install(form, db_password, password):
     try:
         with app.app_context():
             upgrade_schema(db)
-            User.save_account(form['name'], form['email'], password)
+            User.save_account(form['name'], form['email'], password, is_admin=True)
             db.engine.dispose()
     except SQLAlchemyError as exc:
         return t('install.error.database', detail=str(getattr(exc, 'orig', None) or exc))

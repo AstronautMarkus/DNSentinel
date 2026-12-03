@@ -2,6 +2,14 @@
 {% import 'base/partials/macros.html' as ui %}
 {% block title %}{{ t('records.form.edit_title') if record else t('records.form.new_title') }}{% endblock %}
 {% block content %}
+{% set type_meta = {
+    'A': {'label': t('records.form.content_a'), 'placeholder': '203.0.113.10'},
+    'AAAA': {'label': t('records.form.content_aaaa'), 'placeholder': '2001:db8::10'},
+    'CNAME': {'label': t('records.form.content_cname'), 'placeholder': 'example.net'},
+    'TXT': {'label': t('records.form.content_txt'), 'placeholder': 'v=spf1 include:_spf.example.com ~all'},
+    'MX': {'label': t('records.form.content_mx'), 'placeholder': 'mail.' ~ zone.name},
+    'NS': {'label': t('records.form.content_ns'), 'placeholder': 'ns1.example.net'},
+} %}
 
 {% set records_url = url_for('records.list_records', zone_id=zone_id) %}
 {% set cancel_url = url_for('records.detail_record', zone_id=zone_id, record_id=record.record_id) if record else records_url %}
@@ -76,7 +84,7 @@
                     </button>
                 </div>
                 <input class="input input--mono" type="text" id="content" name="content" value="{{ values.content }}"
-                       autocomplete="off" spellcheck="false"
+                       autocomplete="off" spellcheck="false" placeholder="{{ type_meta.get(values.type, type_meta.A).placeholder }}"
                        {% if errors.content %}aria-invalid="true" aria-describedby="content-error"{% endif %}>
                 <p class="field__hint" id="contentAutoHint" hidden>{{ t('records.form.content_auto_hint') }}</p>
                 {{ ui.field_error(errors, 'content') }}
@@ -84,7 +92,7 @@
 
             <div class="field" data-show-for="MX">
                 <label for="priority" class="field__label">{{ t('records.form.priority') }}<span class="field__required" aria-hidden="true">*</span></label>
-                <input class="input" type="number" id="priority" name="priority" min="0" max="65535" value="{{ values.priority }}"
+                <input class="input" type="number" id="priority" name="priority" min="0" max="65535" value="{{ values.priority }}" placeholder="10"
                        {% if errors.priority %}aria-invalid="true" aria-describedby="priority-error"{% endif %}>
                 <p class="field__hint">{{ t('records.form.priority_hint') }}</p>
                 {{ ui.field_error(errors, 'priority') }}
@@ -102,7 +110,7 @@
 
             <div class="field">
                 <label for="comment" class="field__label">{{ t('records.detail.comment') }} <span class="text-muted">({{ t('records.form.optional') }})</span></label>
-                <input class="input" type="text" id="comment" name="comment" value="{{ values.comment }}" maxlength="500"
+                <input class="input" type="text" id="comment" name="comment" value="{{ values.comment }}" maxlength="500" placeholder="{{ t('records.form.comment_placeholder') }}"
                        {% if errors.comment %}aria-invalid="true" aria-describedby="comment-error"{% endif %}>
                 {{ ui.field_error(errors, 'comment') }}
             </div>
@@ -152,14 +160,7 @@
 </div>
 
 {# Content label and placeholder per record type, for the script below. #}
-<script id="recordTypeMeta" type="application/json">{{ {
-    'A': {'label': t('records.form.content_a'), 'placeholder': '203.0.113.10'},
-    'AAAA': {'label': t('records.form.content_aaaa'), 'placeholder': '2001:db8::10'},
-    'CNAME': {'label': t('records.form.content_cname'), 'placeholder': 'example.net'},
-    'TXT': {'label': t('records.form.content_txt'), 'placeholder': 'v=spf1 include:_spf.example.com ~all'},
-    'MX': {'label': t('records.form.content_mx'), 'placeholder': 'mail.' ~ zone.name},
-    'NS': {'label': t('records.form.content_ns'), 'placeholder': 'ns1.example.net'},
-} | tojson }}</script>
+<script id="recordTypeMeta" type="application/json">{{ type_meta | tojson }}</script>
 
 {% endblock %}
 

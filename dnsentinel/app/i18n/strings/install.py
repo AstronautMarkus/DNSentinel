@@ -12,6 +12,7 @@ STRINGS = {
         'es': 'En el servidor, ejecuta <code>python manage.py install-token</code> en la carpeta de DNSentinel y recarga esta página.',
     },
     'install.token': {'en': 'Install token', 'es': 'Token de instalación'},
+    'install.token_placeholder': {'en': 'Paste the token from manage.py install-token', 'es': 'Pega el token de manage.py install-token'},
     'install.token_hint_html': {
         'en': 'Printed by <code>python manage.py install-token</code> on the server.',
         'es': 'Lo muestra <code>python manage.py install-token</code> en el servidor.',

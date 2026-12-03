@@ -1,19 +1,7 @@
 {% extends 'base/base.html' %}
 {% block title %}{{ t('install.title') }}{% endblock %}
 {# Served by the installer app (see create_installer): only /install, /static and /lang exist. #}
-{% block header %}
-<header class="site-header">
-    <div class="container site-header__inner">
-        <span class="brand">
-            <img class="brand__logo" src="{{ url_for('static', filename='img/DNSentinel.svg') }}" alt="">
-            <span>DNSentinel</span>
-        </span>
-        <nav class="site-nav" aria-label="{{ t('nav.main') }}">
-            {% with lang_switch_class = 'site-nav__link' %}{% include 'base/partials/lang_switch.html' %}{% endwith %}
-        </nav>
-    </div>
-</header>
-{% endblock %}
+{% block header %}{% include 'base/header/bare_header.html' %}{% endblock %}
 {% block footer %}{% endblock %}
 {% block content %}
 <section class="auth">
@@ -44,6 +32,7 @@
                 <div class="input-group">
                     <i class="fa-solid fa-key input-group__icon" aria-hidden="true"></i>
                     <input type="text" class="input input--mono" id="token" name="token" required autocomplete="off" spellcheck="false"
+                           placeholder="{{ t('install.token_placeholder') }}"
                            value="{{ form.token }}">
                 </div>
                 <p class="field__hint">{{ t('install.token_hint_html') }}</p>
@@ -53,26 +42,26 @@
             <div class="form-row">
                 <div class="field">
                     <label for="db_host" class="field__label">{{ t('install.db_host') }}<span class="field__required" aria-hidden="true">*</span></label>
-                    <input type="text" class="input" id="db_host" name="db_host" required autocomplete="off" value="{{ form.db_host }}">
+                    <input type="text" class="input" id="db_host" name="db_host" required autocomplete="off" placeholder="localhost" value="{{ form.db_host }}">
                 </div>
                 <div class="field">
                     <label for="db_port" class="field__label">{{ t('install.db_port') }}<span class="field__required" aria-hidden="true">*</span></label>
-                    <input type="text" class="input" id="db_port" name="db_port" required inputmode="numeric" pattern="[0-9]+" value="{{ form.db_port }}">
+                    <input type="text" class="input" id="db_port" name="db_port" required inputmode="numeric" pattern="[0-9]+" placeholder="3306" value="{{ form.db_port }}">
                 </div>
             </div>
             <div class="field">
                 <label for="db_name" class="field__label">{{ t('install.db_name') }}<span class="field__required" aria-hidden="true">*</span></label>
-                <input type="text" class="input" id="db_name" name="db_name" required autocomplete="off" value="{{ form.db_name }}">
+                <input type="text" class="input" id="db_name" name="db_name" required autocomplete="off" placeholder="dnsentinel" value="{{ form.db_name }}">
                 <p class="field__hint">{{ t('install.db_hint') }}</p>
             </div>
             <div class="form-row">
                 <div class="field">
                     <label for="db_user" class="field__label">{{ t('install.db_user') }}<span class="field__required" aria-hidden="true">*</span></label>
-                    <input type="text" class="input" id="db_user" name="db_user" required autocomplete="off" value="{{ form.db_user }}">
+                    <input type="text" class="input" id="db_user" name="db_user" required autocomplete="off" placeholder="dnsentinel" value="{{ form.db_user }}">
                 </div>
                 <div class="field">
                     <label for="db_password" class="field__label">{{ t('auth.password') }}</label>
-                    <input type="password" class="input" id="db_password" name="db_password" autocomplete="off">
+                    <input type="password" class="input" id="db_password" name="db_password" autocomplete="off" placeholder="••••••••">
                 </div>
             </div>
 

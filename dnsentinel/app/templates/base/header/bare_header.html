@@ -1,0 +1,12 @@
+{# Brand and language switch, no links: the installer and the factory reset page. #}
+<header class="site-header">
+    <div class="container site-header__inner">
+        <span class="brand">
+            <img class="brand__logo" src="{{ url_for('static', filename='img/DNSentinel.svg') }}" alt="">
+            <span>DNSentinel</span>
+        </span>
+        <nav class="site-nav" aria-label="{{ t('nav.main') }}">
+            {% with lang_switch_class = 'site-nav__link' %}{% include 'base/partials/lang_switch.html' %}{% endwith %}
+        </nav>
+    </div>
+</header>
