@@ -1,18 +1,14 @@
 """
 English / Spanish localization.
 
-Two strategies, picked per page (same split as astronautmarkus.dev):
-
-* UI strings — almost everything. Templates, routes and JS stay single files
-  and pull short strings by key with `t()`; the strings live side by side in
-  `app/i18n/strings/`, one module per area of the app.
-* Whole templates — long-form prose (the landing page). `x.html` gets a
-  `x_es.html` sibling and the route renders it with `render_localized_template`.
+Templates, routes and JS stay single files and pull short strings by key
+with `t()`; the strings live side by side in `app/i18n/strings/`, one module
+per area of the app.
 
 The language comes from the `lang` cookie (set by /lang/<code>), then the
 browser's Accept-Language header, then English.
 """
-from flask import g, has_app_context, redirect, render_template, request, url_for
+from flask import g, has_app_context, redirect, request, url_for
 from markupsafe import Markup
 
 from .strings import STRINGS
@@ -74,27 +70,6 @@ def js_strings():
         for key, entry in STRINGS.items()
         if key.startswith(JS_PREFIX)
     }
-
-
-def localized_template_names(template_name):
-    """
-    Candidate templates for the current language, most specific first:
-
-        'index.html'  ->  ['index_es.html', 'index.html']   (lang = 'es')
-        'index.html'  ->  ['index.html']                    (lang = 'en')
-    """
-    lang = get_current_language()
-    if lang == DEFAULT_LANGUAGE:
-        return [template_name]
-    base, dot, ext = template_name.rpartition('.')
-    candidate = f'{base}_{lang}.{ext}' if dot else f'{template_name}_{lang}'
-    return [candidate, template_name]
-
-
-def render_localized_template(template_name, **context):
-    """Drop-in replacement for render_template that picks the `_<lang>` variant when it exists."""
-    # Flask selects the first template in the list that exists (cached by Jinja).
-    return render_template(localized_template_names(template_name), **context)
 
 
 def language_switch_url(lang):

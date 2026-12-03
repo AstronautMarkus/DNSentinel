@@ -58,13 +58,55 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(settings['database']['password'], 'db-secret-pw')
         self.assertFalse(settings['sentinel']['embedded'])
 
-        # The app takes over: no installer, no sign-up, and the account works.
+        # The app takes over: no installer, no sign-up, no public pages, and the account works.
         self.assertEqual(self.client.get('/install').status_code, 404)
+        self.assertEqual(self.client.get('/').headers['Location'], '/auth/login')
         self.assertEqual(self.client.get('/auth/register').status_code, 404)
         wrong = self.client.post('/auth/login', data={'email': 'admin@example.com', 'password': 'nope'})
         self.assertEqual(wrong.status_code, 200)
         login = self.client.post('/auth/login', data={'email': 'admin@example.com', 'password': 'admin-pw-123'})
         self.assertEqual(login.headers['Location'], '/dashboard/home')
+        self.assertEqual(self.client.get('/').headers['Location'], '/dashboard/home')
+
+    def test_api_tokens_encrypted_at_rest(self):
+        token = config.new_install_token()
+        self.client.post('/install', data={**self.form, 'token': token})
+
+        from sqlalchemy import text
+        from app import create_app
+        from app.models.models import Zone, db
+        from app.models.schema import upgrade_schema
+
+        def raw_tokens():
+            return [row[0] for row in db.session.execute(text('SELECT api_token FROM zones ORDER BY id'))]
+
+        with create_app().app_context():
+            # A token saved through the model is stored encrypted and read back plain.
+            db.session.add(Zone(name='new.example', zone_id='a' * 32, api_token='cf-token-new', user_id=1))
+            # One stored in plaintext before encryption is read as it is...
+            db.session.execute(text(
+                "INSERT INTO zones (name, zone_id, api_token, user_id) VALUES ('old.example', :z, 'cf-token-old', 1)"
+            ), {'z': 'b' * 32})
+            db.session.commit()
+            new_raw, old_raw = raw_tokens()
+            self.assertTrue(new_raw.startswith(config.SECRET_PREFIX))
+            self.assertNotIn('cf-token-new', new_raw)
+            self.assertEqual(old_raw, 'cf-token-old')
+            self.assertEqual(db.session.get(Zone, 2).api_token, 'cf-token-old')
+
+            # ...until the schema upgrade (every deploy) encrypts it, once.
+            self.assertEqual(upgrade_schema(db), ['encrypted 1 zones.api_token'])
+            self.assertEqual(upgrade_schema(db), [])
+            self.assertTrue(all(raw.startswith(config.SECRET_PREFIX) for raw in raw_tokens()))
+            db.session.expire_all()
+            self.assertEqual([z.api_token for z in Zone.query.order_by(Zone.id)], ['cf-token-new', 'cf-token-old'])
+
+            # With another secret.key the token reads as missing instead of breaking the page.
+            config._fernets[config._path(config.KEY_FILE)] = config.Fernet(config.Fernet.generate_key())
+            self.addCleanup(config._fernets.clear)
+            db.session.expire_all()
+            with self.assertLogs('app.models.models', 'WARNING'):
+                self.assertIsNone(db.session.get(Zone, 1).api_token)
 
 
 class DatabaseUrlTest(unittest.TestCase):

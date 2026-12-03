@@ -35,13 +35,23 @@ HTTPS (nginx, Caddy…).
    create an account, and without the token nobody else can install it either. Install
    over HTTPS and the session cookies are marked secure.
 
+After that, DNSentinel has no public pages: the site opens on the sign-in page.
+
 To update: `cd /opt/DNSentinel && sudo git pull && sudo deploy/install.sh`. It upgrades
 the database and restarts both services. Logs: `journalctl -u dnsentinel-web -u dnsentinel-sentinel`.
 
 ## Settings
 
-The installer saves them encrypted in `dnsentinel/config/config.json.enc`, with the key
-in `dnsentinel/config/secret.key`. Back up both. Manage them as the service user:
+There is no `.env`: the installer saves the settings encrypted in
+`dnsentinel/config/config.json.enc`, with the key in `dnsentinel/config/secret.key`.
+The same key encrypts the Cloudflare API tokens stored in the database, so a database
+dump alone does not reveal them.
+
+**Back up `dnsentinel/config/` together with the database.** Without `secret.key` the
+API tokens cannot be decrypted: every zone would need its token entered again
+(**Replace token** on the zone page).
+
+Manage the settings as the service user:
 
 ```bash
 cd /opt/DNSentinel/dnsentinel
@@ -76,8 +86,8 @@ python -m unittest discover tests
 ```
 
 After pulling changes, `python app/scripts/init_db.py` adds the new tables and columns
-(the deploy script does it for you). It never drops data; `--reset` / `--fresh` drop
-everything.
+and encrypts any API token still stored in plaintext (the deploy script does it for you).
+It never drops data; `--reset` / `--fresh` drop everything.
 
 ## Cloudflare API token
 

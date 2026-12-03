@@ -1,8 +1,35 @@
-from flask_sqlalchemy import SQLAlchemy
+import logging
 from datetime import datetime, timezone
+
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.types import Text, TypeDecorator
 from werkzeug.security import generate_password_hash
 
+from app.config.config import decrypt_secret, encrypt_secret
+
 db = SQLAlchemy()
+log = logging.getLogger(__name__)
+
+
+class EncryptedText(TypeDecorator):
+    """
+    A secret, encrypted with config/secret.key before it reaches the database
+    and decrypted when read, so the code works with the plain value.
+    upgrade_schema() encrypts the values stored before a column used it.
+    """
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return encrypt_secret(value)
+
+    def process_result_value(self, value, dialect):
+        try:
+            return decrypt_secret(value)
+        except RuntimeError as exc:
+            # Read as missing, so the page still opens and the secret can be entered again.
+            log.warning('%s', exc)
+            return None
 
 # Record types the sentinel can keep pointed at a dynamic IP.
 DYNAMIC_RECORD_TYPES = ('A', 'AAAA')
@@ -82,7 +109,7 @@ class Zone(db.Model):
     modified_on = db.Column(db.DateTime, nullable=True)
     created_on = db.Column(db.DateTime, nullable=True)
     zone_id = db.Column(db.String(255), nullable=False)
-    api_token = db.Column(db.String(255), nullable=True)
+    api_token = db.Column(EncryptedText, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
 

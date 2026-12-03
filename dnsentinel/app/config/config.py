@@ -3,6 +3,11 @@ DNSentinel's settings, Nextcloud style: no .env, the web installer (/install)
 writes them once to config/config.json.enc, encrypted with config/secret.key.
 Edit them later with `python manage.py config edit`.
 
+The same key encrypts the secrets kept in the database (the Cloudflare API
+tokens, see encrypt_secret()), so a database dump alone gives none of them
+away. Back up config/ along with the database: without secret.key those
+tokens cannot be read back and have to be entered again.
+
     {
       "secret_key": "...",
       "database": {"host": "localhost", "port": 3306, "name": "dnsentinel", "user": "...", "password": "..."},
@@ -60,10 +65,51 @@ def load_settings():
         raise RuntimeError(f'{_path(CONFIG_FILE)} cannot be decrypted with {_path(KEY_FILE)}.') from None
 
 
+def _fernet():
+    """Fernet on config/secret.key, created on first use."""
+    path = _path(KEY_FILE)
+    if path not in _fernets:
+        if not os.path.exists(path):
+            _write(KEY_FILE, Fernet.generate_key())
+        _fernets[path] = Fernet(_read(KEY_FILE))
+    return _fernets[path]
+
+
+_fernets = {}  # by key path
+
+
 def save_settings(settings):
-    if not os.path.exists(_path(KEY_FILE)):
-        _write(KEY_FILE, Fernet.generate_key())
-    _write(CONFIG_FILE, Fernet(_read(KEY_FILE)).encrypt(json.dumps(settings, indent=2).encode()))
+    _write(CONFIG_FILE, _fernet().encrypt(json.dumps(settings, indent=2).encode()))
+
+
+# ── Secrets stored in the database ──
+# Kept as 'enc:v1:<fernet token>'. Values without the prefix are plaintext
+# from before encryption: they are read as they are until upgrade_schema()
+# encrypts them.
+
+SECRET_PREFIX = 'enc:v1:'
+
+
+def is_encrypted_secret(value):
+    return isinstance(value, str) and value.startswith(SECRET_PREFIX)
+
+
+def encrypt_secret(value):
+    if value is None or is_encrypted_secret(value):
+        return value
+    return SECRET_PREFIX + _fernet().encrypt(value.encode()).decode()
+
+
+def decrypt_secret(value):
+    if not is_encrypted_secret(value):
+        return value
+    try:
+        return _fernet().decrypt(value[len(SECRET_PREFIX):].encode()).decode()
+    except InvalidToken:
+        raise RuntimeError(
+            f'A secret in the database cannot be decrypted with {_path(KEY_FILE)}: '
+            'it was encrypted with another key. Restore that key, or enter the API token again.'
+        ) from None
 
 
 def database_url(database):
